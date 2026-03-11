@@ -1,0 +1,11 @@
+📝 Catatan Strategis Porting NASM ke nusaOS1. Environment Build (Replit Side)Karena Replit menggunakan Linux modern, dia akan otomatis mencoba nge-link ke Glibc terbaru. Untuk nusaOS, kita harus memaksa Replit menjadi "bodoh" (minimalis).Gunakan Flags Statis: Selalu tambahkan -static agar semua fungsi masuk ke binari.Tanpa Zlib: Jangan biarkan Replit mencari libz yang mungkin tidak ada di nusaOS.Bash./configure --host=i686-pc-linux-gnu --without-zlib LDFLAGS="-static"
+2. Daftar "Pekerjaan Rumah" libc (Missing Symbols)Berdasarkan objdump tadi, ini adalah fungsi yang WAJIB ada di libraries/libc nusaOS kamu. Jika belum ada, buatkan implementasi minimal (stub) di file .c terkait:File di nusaOSFungsi yang Harus Ditambahkan/Diceklibc/stdlib.cqsort, strtol, strtoul, abortlibc/string.cstrcasecmp, strncasecmp, strsep, strspn, strcspnlibc/stdio.cungetc, fseeko, ftello, vfprintf, perrorlibc/ctype.c__ctype_b_loc (Sangat krusial untuk parser NASM)3. Solusi Cepat "Missing Symbols" (Stubbing)Jika Replit/Linker komplain soal fungsi yang belum kamu buat di nusaOS (seperti fungsi waktu), gunakan trik ini di libc kamu agar proses build selesai dulu:C// Tambahkan di libc/time.c atau file serupa
+#include <time.h>
+struct tm *localtime(const time_t *timer) { return 0; } // Stub minimalis
+char *strerror(int errnum) { return "nusaOS error"; }   // Stub agar tidak crash
+4. Sinkronisasi SyscallNASM akan memanggil fungsi write() atau fwrite(). Pastikan di nusaOS/libraries/libc/sys/syscall.c, nomor syscall kamu sudah sinkron dengan kernel:SYS_write -> Untuk cetak teks ke konsol.SYS_open/read -> Untuk ambil file .asm.5. Optimasi RAM 2GBSaat melakukan make di Replit, memang cepat, tapi saat kamu tarik ke lokal (MX Linux), gunakan strategi ini:Stripping: Selalu jalankan strip nasm untuk membuang simbol debug. Ini bisa mengecilkan ukuran file dari beberapa MB menjadi hanya ratusan KB. Sangat penting untuk efisiensi Loader.cpp di nusaOS.Perintah Cek Kesiapan (Run in Replit)Sebelum kamu download binari hasil porting dari Replit, pastikan perintah ini memberikan hasil "clean":Bash# Cek apakah masih ada ketergantungan library Linux
+ldd nasm 
+# (Harusnya muncul "not a dynamic executable" kalau pakai -static)
+
+# Cek apakah ada simbol aneh yang tertinggal
+nm nasm | grep "GLIBC"
