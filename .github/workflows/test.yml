@@ -34,4 +34,5 @@ jobs:
 
       - name: Run travis tests
         run: |
+          mkdir -p travis/test
           make travis
